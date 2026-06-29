@@ -25,7 +25,7 @@ if docker image inspect ${BASE_IMAGE} >/dev/null 2>&1; then
     echo "Base image already exists locally, skip pull: ${BASE_IMAGE}"
 else
     docker pull ${BASE_IMAGE}
-    if [[ $? != 0 ]]; then 
+    if [[ $? != 0 ]]; then
         echo "Failed to pull docker image '${BASE_IMAGE}'"
         exit -2
     fi
@@ -67,7 +67,7 @@ docker build ubuntu-desktop --file ubuntu-desktop/${UBUNTU_VERSION}/Dockerfile \
              --build-arg BASE_IMAGE=${BASE_IMAGE} \
              "${BUILD_ARGS[@]}" \
              --tag ubuntu-desktop:${DOCKER_TAG}
-if [[ $? != 0 ]]; then 
+if [[ $? != 0 ]]; then
     echo "Failed to build docker image 'ubuntu-desktop:${DOCKER_TAG}'"
     exit -3
 fi
