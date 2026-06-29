@@ -176,6 +176,93 @@ cd docker-ubuntu-desktop
 ./docker_build.sh 20.04-cu11.0.3
 ```
 
+### Build an AI workstation image
+
+This project can be extended into an AI desktop image with optional support for:
+
+* `PyTorch`
+* `TensorFlow`
+* `HuggingFace` packages such as `transformers`, `datasets`, `accelerate`, `diffusers`
+* `JupyterLab`
+* `PaddlePaddle`
+* experiment visualization tools such as `TensorBoard` and `WandB`
+
+Using `22.04` or `24.04` is recommended. For GPU workloads, build from a CUDA tag.
+
+Example:
+```bash
+cd docker-ubuntu-desktop
+INSTALL_AI_STACK=1 \
+AI_PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
+AI_PIP_TRUSTED_HOST=pypi.tuna.tsinghua.edu.cn \
+PYTORCH_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121 \
+./docker_build.sh 22.04-cu12.1.1
+```
+
+Supported build-time environment variables:
+
+* `INSTALL_AI_STACK=1`
+* `INSTALL_PYTORCH=1`
+* `INSTALL_TENSORFLOW=1`
+* `INSTALL_HUGGINGFACE=1`
+* `INSTALL_JUPYTERLAB=1`
+* `INSTALL_PADDLE=1`
+* `INSTALL_VIS_TOOLS=1`
+* `AI_PIP_INDEX_URL=...`
+* `AI_PIP_TRUSTED_HOST=...`
+* `PYTORCH_EXTRA_INDEX_URL=...`
+* `PYTORCH_PACKAGES=...`
+* `TENSORFLOW_PACKAGE=...`
+* `PADDLE_PACKAGE=...`
+
+Notes:
+
+* The AI stack is disabled by default to keep the base image smaller.
+* GPU-enabled `PyTorch`, `TensorFlow`, and `PaddlePaddle` must match the host Nvidia driver and CUDA runtime.
+* `WandB` can be installed in the image, but syncing experiments requires runtime credentials such as `WANDB_API_KEY`.
+
+### Run JupyterLab and TensorBoard
+
+The container can optionally start JupyterLab and TensorBoard at runtime:
+
+```bash
+docker run -d --restart=on-failure \
+    --name ai_workspace \
+    --gpus all \
+    --shm-size=1024m \
+    -e USER=ubuntu \
+    -e PASSWORD=ubuntu \
+    -e GID=$(id -g) \
+    -e UID=$(id -u) \
+    -e REMOTE_DESKTOP=kasmvnc \
+    -e ENABLE_JUPYTERLAB=1 \
+    -e JUPYTER_TOKEN=ubuntu \
+    -e ENABLE_TENSORBOARD=1 \
+    -p 10022:22 \
+    -p 14000:4000 \
+    -p 15000:5000 \
+    -p 16006:6006 \
+    -p 18888:8888 \
+    ubuntu-desktop:22.04-cu12.1.1
+```
+
+Endpoints:
+
+* remote desktop: `https://<host-ip>:14000`
+* code-server: `https://<host-ip>:15000`
+* TensorBoard: `http://<host-ip>:16006`
+* JupyterLab: `http://<host-ip>:18888`
+
+Runtime environment variables:
+
+* `ENABLE_JUPYTERLAB=1`
+* `JUPYTER_PORT=8888`
+* `JUPYTER_DIR=/opt/ai/notebooks`
+* `JUPYTER_TOKEN=ubuntu`
+* `ENABLE_TENSORBOARD=1`
+* `TENSORBOARD_PORT=6006`
+* `TENSORBOARD_LOGDIR=/opt/ai/tensorboard`
+
 ## Acknowledgement
 
 thanks to the authors of following related projects:
@@ -183,4 +270,3 @@ thanks to the authors of following related projects:
 * https://github.com/kasmtech/KasmVNC
 * https://github.com/VirtualGL/virtualgl
 * https://github.com/linuxserver/docker-baseimage-kasmvnc
-

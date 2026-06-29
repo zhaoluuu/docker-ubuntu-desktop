@@ -50,6 +50,10 @@ if [ ! -z ${DISABLE_HTTPS+x} ]; then
 else
     su $USER -c "code-server --cert $HTTPS_CERT --cert-key $HTTPS_CERT_KEY --bind-addr=0.0.0.0:5000 &"
 fi
+# start AI services
+if [ -f "/docker_config/start_ai_services.sh" ]; then
+    bash /docker_config/start_ai_services.sh
+fi
 # start remote desktop
 if [ "${REMOTE_DESKTOP}" = "nomachine" ]; then
     echo "start nomachine"

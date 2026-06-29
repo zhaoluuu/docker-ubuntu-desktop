@@ -21,10 +21,14 @@ else
 fi
 echo ${BASE_IMAGE}
 
-docker pull ${BASE_IMAGE}
-if [[ $? != 0 ]]; then 
-    echo "Failed to pull docker image '${BASE_IMAGE}'"
-    exit -2
+if docker image inspect ${BASE_IMAGE} >/dev/null 2>&1; then
+    echo "Base image already exists locally, skip pull: ${BASE_IMAGE}"
+else
+    docker pull ${BASE_IMAGE}
+    if [[ $? != 0 ]]; then 
+        echo "Failed to pull docker image '${BASE_IMAGE}'"
+        exit -2
+    fi
 fi
 
 # build ubuntu-desktop image
@@ -34,8 +38,34 @@ else
     DOCKER_TAG=${UBUNTU_VERSION}-cu${CUDA_VERSION}
 fi
 
+BUILD_ARGS=()
+for build_arg in \
+    INSTALL_AI_STACK \
+    INSTALL_PYTORCH \
+    INSTALL_TENSORFLOW \
+    INSTALL_HUGGINGFACE \
+    INSTALL_JUPYTERLAB \
+    INSTALL_PADDLE \
+    INSTALL_VIS_TOOLS \
+    AI_PIP_INDEX_URL \
+    AI_PIP_TRUSTED_HOST \
+    PYTORCH_PACKAGES \
+    PYTORCH_EXTRA_INDEX_URL \
+    TENSORFLOW_PACKAGE \
+    PADDLE_PACKAGE \
+    HUGGINGFACE_PACKAGES \
+    JUPYTER_PACKAGES \
+    VIS_PACKAGES \
+    COMMON_DATA_PACKAGES
+do
+    if [[ -n "${!build_arg}" ]]; then
+        BUILD_ARGS+=(--build-arg "${build_arg}=${!build_arg}")
+    fi
+done
+
 docker build ubuntu-desktop --file ubuntu-desktop/${UBUNTU_VERSION}/Dockerfile \
              --build-arg BASE_IMAGE=${BASE_IMAGE} \
+             "${BUILD_ARGS[@]}" \
              --tag ubuntu-desktop:${DOCKER_TAG}
 if [[ $? != 0 ]]; then 
     echo "Failed to build docker image 'ubuntu-desktop:${DOCKER_TAG}'"

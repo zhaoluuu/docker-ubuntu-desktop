@@ -150,3 +150,90 @@ cd docker-ubuntu-desktop
 # for 20.04-cu11.0.3  (based on nvidia/cuda)
 ./docker_build.sh 20.04-cu11.0.3
 ```
+
+### 4.1 构建带 AI 工具链的镜像
+
+该项目可以扩展为 AI 开发桌面镜像，支持按需安装：
+
+* `PyTorch`
+* `TensorFlow`
+* `HuggingFace` 常用生态（`transformers`、`datasets`、`accelerate`、`diffusers` 等）
+* `JupyterLab`
+* `飞桨`（默认包名 `paddlepaddle`）
+* 实验可视化工具：`TensorBoard`、`WandB`
+
+建议使用 `22.04` 或 `24.04`，并优先基于 CUDA tag 构建 GPU 版本。
+
+示例：构建 AI 桌面镜像
+```bash
+cd docker-ubuntu-desktop
+INSTALL_AI_STACK=1 \
+AI_PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
+AI_PIP_TRUSTED_HOST=pypi.tuna.tsinghua.edu.cn \
+PYTORCH_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121 \
+./docker_build.sh 22.04-cu12.1.1
+```
+
+可选构建参数：
+
+* `INSTALL_AI_STACK=1`: 开启 AI 工具链安装
+* `INSTALL_PYTORCH=1`
+* `INSTALL_TENSORFLOW=1`
+* `INSTALL_HUGGINGFACE=1`
+* `INSTALL_JUPYTERLAB=1`
+* `INSTALL_PADDLE=1`
+* `INSTALL_VIS_TOOLS=1`
+* `AI_PIP_INDEX_URL=...`: 指定 AI 工具链使用的 Python 包镜像，默认走清华 PyPI 镜像
+* `AI_PIP_TRUSTED_HOST=...`: 与 `AI_PIP_INDEX_URL` 对应的可信主机
+* `PYTORCH_EXTRA_INDEX_URL=...`: 指定 PyTorch CUDA wheel 源
+* `PYTORCH_PACKAGES=...`
+* `TENSORFLOW_PACKAGE=...`
+* `PADDLE_PACKAGE=...`
+
+注意：
+
+* 默认不安装 AI 工具链，避免基础镜像体积过大。
+* `PyTorch`、`TensorFlow`、`飞桨` 的 GPU 版本与宿主机 Nvidia 驱动、CUDA 版本必须匹配。
+* `WandB` 可安装，但如果要联网同步实验，需要额外配置 `WANDB_API_KEY`。
+
+### 4.2 启用 JupyterLab / TensorBoard
+
+容器运行时支持按需启动可视化服务：
+
+```bash
+docker run -d --restart=on-failure \
+    --name ai_workspace \
+    --gpus all \
+    --shm-size=1024m \
+    -e USER=ubuntu \
+    -e PASSWORD=ubuntu \
+    -e GID=$(id -g) \
+    -e UID=$(id -u) \
+    -e REMOTE_DESKTOP=kasmvnc \
+    -e ENABLE_JUPYTERLAB=1 \
+    -e JUPYTER_TOKEN=ubuntu \
+    -e ENABLE_TENSORBOARD=1 \
+    -p 10022:22 \
+    -p 14000:4000 \
+    -p 15000:5000 \
+    -p 16006:6006 \
+    -p 18888:8888 \
+    ubuntu-desktop:22.04-cu12.1.1
+```
+
+访问方式：
+
+* 远程桌面：`https://<host-ip>:14000`
+* code-server：`https://<host-ip>:15000`
+* TensorBoard：`http://<host-ip>:16006`
+* JupyterLab：`http://<host-ip>:18888`
+
+可用环境变量：
+
+* `ENABLE_JUPYTERLAB=1`
+* `JUPYTER_PORT=8888`
+* `JUPYTER_DIR=/opt/ai/notebooks`
+* `JUPYTER_TOKEN=ubuntu`
+* `ENABLE_TENSORBOARD=1`
+* `TENSORBOARD_PORT=6006`
+* `TENSORBOARD_LOGDIR=/opt/ai/tensorboard`
