@@ -1,5 +1,40 @@
 ARG BASE_IMAGE=ubuntu:20.04
+ARG INSTALL_AI_STACK=0
+ARG INSTALL_PYTORCH=1
+ARG INSTALL_TENSORFLOW=1
+ARG INSTALL_HUGGINGFACE=1
+ARG INSTALL_JUPYTERLAB=1
+ARG INSTALL_PADDLE=1
+ARG INSTALL_VIS_TOOLS=1
+ARG AI_PIP_INDEX_URL="https://pypi.tuna.tsinghua.edu.cn/simple"
+ARG AI_PIP_TRUSTED_HOST="pypi.tuna.tsinghua.edu.cn"
+ARG PYTORCH_PACKAGES="torch torchvision torchaudio"
+ARG PYTORCH_EXTRA_INDEX_URL=""
+ARG TENSORFLOW_PACKAGE="tensorflow"
+ARG PADDLE_PACKAGE="paddlepaddle"
+ARG HUGGINGFACE_PACKAGES="huggingface_hub transformers datasets accelerate peft evaluate safetensors sentencepiece diffusers gradio"
+ARG JUPYTER_PACKAGES="jupyterlab notebook ipywidgets ipykernel"
+ARG VIS_PACKAGES="tensorboard wandb"
+ARG COMMON_DATA_PACKAGES="numpy pandas scipy scikit-learn matplotlib seaborn plotly pillow opencv-python"
 From $BASE_IMAGE
+
+ARG INSTALL_AI_STACK
+ARG INSTALL_PYTORCH
+ARG INSTALL_TENSORFLOW
+ARG INSTALL_HUGGINGFACE
+ARG INSTALL_JUPYTERLAB
+ARG INSTALL_PADDLE
+ARG INSTALL_VIS_TOOLS
+ARG AI_PIP_INDEX_URL
+ARG AI_PIP_TRUSTED_HOST
+ARG PYTORCH_PACKAGES
+ARG PYTORCH_EXTRA_INDEX_URL
+ARG TENSORFLOW_PACKAGE
+ARG PADDLE_PACKAGE
+ARG HUGGINGFACE_PACKAGES
+ARG JUPYTER_PACKAGES
+ARG VIS_PACKAGES
+ARG COMMON_DATA_PACKAGES
 
 LABEL maintainer "zhengpeng ge"
 MAINTAINER zhenpeng ge "https://github.com/gezp"
@@ -17,6 +52,23 @@ ENV HTTPS_CERT_KEY=/etc/ssl/private/ssl-cert-snakeoil.key
 ENV VGL_DISPLAY=egl
 ENV REMOTE_DESKTOP=nomachine
 ENV VNC_THREADS=2
+ENV INSTALL_AI_STACK=${INSTALL_AI_STACK}
+ENV INSTALL_PYTORCH=${INSTALL_PYTORCH}
+ENV INSTALL_TENSORFLOW=${INSTALL_TENSORFLOW}
+ENV INSTALL_HUGGINGFACE=${INSTALL_HUGGINGFACE}
+ENV INSTALL_JUPYTERLAB=${INSTALL_JUPYTERLAB}
+ENV INSTALL_PADDLE=${INSTALL_PADDLE}
+ENV INSTALL_VIS_TOOLS=${INSTALL_VIS_TOOLS}
+ENV AI_PIP_INDEX_URL=${AI_PIP_INDEX_URL}
+ENV AI_PIP_TRUSTED_HOST=${AI_PIP_TRUSTED_HOST}
+ENV PYTORCH_PACKAGES=${PYTORCH_PACKAGES}
+ENV PYTORCH_EXTRA_INDEX_URL=${PYTORCH_EXTRA_INDEX_URL}
+ENV TENSORFLOW_PACKAGE=${TENSORFLOW_PACKAGE}
+ENV PADDLE_PACKAGE=${PADDLE_PACKAGE}
+ENV HUGGINGFACE_PACKAGES=${HUGGINGFACE_PACKAGES}
+ENV JUPYTER_PACKAGES=${JUPYTER_PACKAGES}
+ENV VIS_PACKAGES=${VIS_PACKAGES}
+ENV COMMON_DATA_PACKAGES=${COMMON_DATA_PACKAGES}
 
 ## Copy config
 COPY docker_config /docker_config
@@ -54,18 +106,13 @@ RUN apt-get update && \
 RUN bash /docker_config/pre_install.sh &&\
     rm -rf /var/lib/apt/lists/* 
 
+## Optional AI stack
+RUN if [ "$INSTALL_AI_STACK" = "1" ]; then bash /docker_config/install_ai_stack.sh; fi && \
+    rm -rf /var/lib/apt/lists/*
+
 ## Install desktop
 RUN apt-get update && \
-    # add apt repo for firefox
-    add-apt-repository -y ppa:mozillateam/ppa &&\
-    mkdir -p /etc/apt/preferences.d &&\
-    echo "Package: firefox*\n\
-Pin: release o=LP-PPA-mozillateam\n\
-Pin-Priority: 1001" > /etc/apt/preferences.d/mozilla-firefox &&\
-    # install xfce4 and firefox
-    apt-get install -y xfce4 terminator fonts-wqy-zenhei ffmpeg firefox &&\
-    # set firefox as default web browser
-    update-alternatives --set x-www-browser /usr/bin/firefox &&\
+    apt-get install -y xfce4 terminator fonts-wqy-zenhei pulseaudio ffmpeg &&\
     rm -rf /var/lib/apt/lists/*
 
 ENV DBUS_SYSTEM_BUS_ADDRESS=unix:path=/host/run/dbus/system_bus_socket
@@ -81,6 +128,6 @@ RUN mkdir -p /var/run/sshd && \
     sed -i 's/#*PermitRootLogin prohibit-password/PermitRootLogin yes/g' /etc/ssh/sshd_config && \
     sed -i 's@session\s*required\s*pam_loginuid.so@session optional pam_loginuid.so@g' /etc/pam.d/sshd
 
-EXPOSE 22 4000
+EXPOSE 22 4000 5000 6006 8888
 
 ENTRYPOINT ["/docker_config/entrypoint.sh"]

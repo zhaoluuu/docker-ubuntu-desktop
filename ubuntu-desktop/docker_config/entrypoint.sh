@@ -11,9 +11,22 @@ if [ ! -f "/docker_config/init_flag" ]; then
     useradd --create-home --no-log-init -u $UID -g $GID $USER
     usermod -aG sudo $USER
     usermod -aG ssl-cert $USER
+    # docker socket support
+    if [ -S /var/run/docker.sock ]; then
+        DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)
+        if ! getent group $DOCKER_GID > /dev/null 2>&1; then
+            groupadd -g $DOCKER_GID docker
+        fi
+        DOCKER_GROUP=$(getent group $DOCKER_GID | cut -d: -f1)
+        usermod -aG $DOCKER_GROUP $USER
+    fi
+    # password
     echo "root:$PASSWORD" | chpasswd
     echo "$USER:$PASSWORD" | chpasswd
     chsh -s /bin/bash $USER
+    # /run/user/$UID
+    mkdir -p /run/user/$UID
+    chown $GID:$UID /run/user/$UID
     # extra env init for developer
     if [ -f "/docker_config/env_init.sh" ]; then
         bash /docker_config/env_init.sh
@@ -31,10 +44,16 @@ if [ -f "/docker_config/custom_startup.sh" ]; then
 fi
 # start sshd
 /usr/sbin/sshd
-# start dbus
-/etc/init.d/dbus start
 # start coder server
-su $USER -c "code-server --cert $HTTPS_CERT --cert-key $HTTPS_CERT_KEY --bind-addr=0.0.0.0:5000 &"
+if [ ! -z ${DISABLE_HTTPS+x} ]; then
+    su $USER -c "code-server --bind-addr=0.0.0.0:5000 &"
+else
+    su $USER -c "code-server --cert $HTTPS_CERT --cert-key $HTTPS_CERT_KEY --bind-addr=0.0.0.0:5000 &"
+fi
+# start AI services
+if [ -f "/docker_config/start_ai_services.sh" ]; then
+    bash /docker_config/start_ai_services.sh
+fi
 # start remote desktop
 if [ "${REMOTE_DESKTOP}" = "nomachine" ]; then
     echo "start nomachine"
